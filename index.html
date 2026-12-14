@@ -1474,7 +1474,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
   // zamiast czterech stałych podpowiedzi stoi lista z pamięci telefonu (za pierwszym razem te same cztery). Najwyżej 12 pytań po 600 znaków (od wieczora 27.10.2026; Jacek: „killer feature”: pytanie może być całym poleceniem, które się przewija).
   const PYTANIA_MAX = 12, PYTANIE_DL = 600;
   const ZDANIA = {
-    pusto: 'Zapytaj o auta, raty albo oferty. Odpowiada komputer w domu, zwykle w kilka sekund.',
+    pusto: 'Zapytaj o auta, raty albo oferty. Odpowiada komputer w domu, zwykle w kilkanaście sekund.',
     edycja: 'Stuknij pytanie, żeby je zmienić. Nowe wpisz albo podyktuj.',
     brak: 'Komputer nie odpowiedział. Może jest wyłączony albo śpi.',
     siec: 'Brak połączenia z internetem. Pytanie nie poszło.',
@@ -5828,6 +5828,23 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     })().finally(() => { trwa = null; pobieram = false; });
     return trwa;
   }
+  // Stare dane widać (od 14.12.2026, ocena według zasad Ramsa, „Uczciwe”: 9–10.11.2026 katalog stał dobę bez słowa). Gdy najnowszy katalog ma ponad 3 godziny
+  // (skan idzie co godzinę), pod licznikiem wyników w Ofertach stoi jedno zdanie, z kiedy są ogłoszenia. Świeże dane niczego nie dopisują (Jacek, 24.10.2026:
+  // bez godziny skanu na ekranie), więc zdanie widać tylko wtedy, gdy coś nie działa. Okno komputera robi to samo (zbuduj-auta.js, oznaczStare).
+  const STARE_MS = 3 * 3600e3, STARE_CSS = "html[data-km-stare] .licznik{flex-wrap:wrap}html[data-km-stare] .licznik::after{content:var(--km-stare);display:block;flex-basis:100%;width:100%;margin-top:4px;font-size:15px;font-weight:400;line-height:1.35;color:var(--tekst-2)}";
+  function oznaczStare() {
+    let d = null;
+    try { d = STRONY.katalog.el.contentDocument; } catch { return; }
+    if (!d || !d.head) return;
+    if (!d.getElementById('km-stare')) d.head.append(Object.assign(d.createElement('style'), { id: 'km-stare', textContent: STARE_CSS }));
+    const t = KATALOG.czas() * 1000, godz = Math.floor((Date.now() - t) / 3600e3);
+    if (t > 0 && Date.now() - t > STARE_MS) {
+      d.documentElement.dataset.kmStare = '';
+      d.documentElement.style.setProperty('--km-stare', JSON.stringify(`Ogłoszenia sprzed ${godz < 48 ? godz + ' godzin' : Math.floor(godz / 24) + ' dni'}. Nowsze przyjdą same, gdy komputer w domu je sprawdzi.`));
+    } else delete d.documentElement.dataset.kmStare;
+  }
+  setInterval(oznaczStare, 30000);
+  STRONY.katalog.el.addEventListener('load', () => setTimeout(oznaczStare, 300));
   // Bez przycisku (od 24.10.2026): dane przychodzą same przy otwarciu, co minutę i zaraz po powrocie internetu.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) odswiez(); });
   addEventListener('online', () => { odswiez(); if (klucz(widok) === 'atlas') pokazStrone(widok); });
@@ -5993,6 +6010,8 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       p.classList.remove('spi');
       zegarSnu = setTimeout(() => { if (g || lot) obudz(); else p.classList.add('spi'); }, SEN_MS);
     }
+    // Wysokość paska na dole otwartego arkusza w widocznej ramce (offsetHeight, bez animacji wjazdu), a 0, gdy arkusza nie ma.
+    const stopkaOkna = () => { for (const f of document.querySelectorAll('iframe')) { try { if (!f.getBoundingClientRect().width) continue; const s = f.contentDocument && f.contentDocument.querySelector('dialog[open] .arkusz-stopka'); if (s) return Math.ceil(s.offsetHeight); } catch { /* obca ramka */ } } return 0; };
     const ramy = () => {
       const s = getComputedStyle(sonda), x0 = parseFloat(s.paddingLeft) || 0, x1 = parseFloat(s.paddingRight) || 0, gora = parseFloat(s.paddingTop) || 0, dole = parseFloat(s.paddingBottom) || 0;
       // Siatka to ta, według której strona naprawdę układa rzędy (zakładki i pigułki stoją co 12 px od 26.10.2026), a nie sama zmienna --km-rynna: miejsce kółka to dwie skrajne
@@ -6005,7 +6024,9 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       // ma) najwyżej pod paskiem okna z sercem, okiem i krzyżykiem (18–66 px pod pasem aparatu), żeby ich nie zasłaniało.
       const lg = $('.logo img'), lr = lg && lg.getBoundingClientRect();
       const ymin = document.body.classList.contains('okno') ? gora + 76 : lr && lr.height ? Math.max(gora + 4, Math.round(lr.top + lr.height / 2 - d / 2)) : gora + 8;
-      return { d, znak, lewo: Math.round(x0 + przes), prawo: Math.round(innerWidth - x1 - d - przes), ymin, ymax: Math.max(ymin, innerHeight - d - Math.max(8, dole)) };
+      // Arkusz filtrów ma u dołu „Wyczyść” i „Pokaż N wyników” (od 14.12.2026: w oknie kółko schodziło na dół i zasłaniało prawy koniec głównego przycisku), więc kółko staje nad tym paskiem.
+      const st = document.body.classList.contains('okno') ? stopkaOkna() : 0;
+      return { d, znak, lewo: Math.round(x0 + przes), prawo: Math.round(innerWidth - x1 - d - przes), ymin, ymax: Math.max(ymin, innerHeight - d - Math.max(8, dole, st ? st + 8 : 0)) };
     };
     // Bez zapisu kółko stoi w doku u góry, obok logo, na jego osi (od 29.10.2026, Jacek: „Po włączeniu aplikacji, jeżeli nie ma innych przeciwwskazań lub ostatnich
     // ustawień … zaczynać od tego górnego … You decide”). Wysokość null (zapis sprzed tego dnia) to miejsce tuż nad chmurką nawigacji.

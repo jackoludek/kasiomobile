@@ -62,7 +62,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
   // zamiast czterech stałych podpowiedzi stoi lista z pamięci telefonu (za pierwszym razem te same cztery). Najwyżej 12 pytań po 600 znaków (od wieczora 27.10.2026; Jacek: „killer feature”: pytanie może być całym poleceniem, które się przewija).
   const PYTANIA_MAX = 12, PYTANIE_DL = 600;
   const ZDANIA = {
-    pusto: 'Zapytaj o auta, raty albo oferty. Odpowiada komputer w domu, zwykle w kilka sekund.',
+    pusto: 'Zapytaj o auta, raty albo oferty. Odpowiada komputer w domu, zwykle w kilkanaście sekund.',
     edycja: 'Stuknij pytanie, żeby je zmienić. Nowe wpisz albo podyktuj.',
     brak: 'Komputer nie odpowiedział. Może jest wyłączony albo śpi.',
     siec: 'Brak połączenia z internetem. Pytanie nie poszło.',
