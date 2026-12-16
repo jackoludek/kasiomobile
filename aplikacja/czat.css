@@ -650,3 +650,9 @@ body:not(.czat-otwarty) .czat-ikonka.czat-plywak.schowany:not(.ciagniety):not(.t
 /* Licznik czasu przy kropkach (od 8.11.2026). */
 .czat-mysli-czas { align-self: center; margin-left: 10px; color: var(--cz-tekst2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .czat-mysli { flex-direction: row; align-items: center; }
+
+/* Odsłanianie tekstu z dyktowania (od 14.12.2026): warstwa z jezyk.js Wzornika 0.1.0 (stan 2026-10-28), te same trzy reguły co w jego jezyk.css.
+   Całego jezyk.css strona nie bierze, bo ma własne role barw. */
+.wz-odslon-warstwa { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483000; }
+.wz-odslon { position: absolute; overflow: hidden; pointer-events: none; }
+.wz-odslon > div { position: absolute; will-change: transform; }

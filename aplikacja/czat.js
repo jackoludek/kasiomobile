@@ -66,7 +66,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     edycja: 'Stuknij pytanie, żeby je zmienić. Nowe wpisz albo podyktuj.',
     brak: 'Komputer nie odpowiedział. Może jest wyłączony albo śpi.',
     siec: 'Brak połączenia z internetem. Pytanie nie poszło.',
-    klucz: 'Komputer nie dał klucza do mikrofonu. Może jest wyłączony.',
+    klucz: 'Mikrofon bierze klucz z komputera Jacka, a on teraz nie odpowiada. Napisz pytanie albo wpisz własny klucz Soniox w menu pod logo.',
     mikrofon: 'Mikrofon nie ruszył. Sprawdź, czy Kasiomobile ma do niego dostęp w ustawieniach telefonu.',
     // Zgoda jest, ale telefon nie dał dźwięku (od 26.10.2026: na Redmi tak było bez zgody MODIFY_AUDIO_SETTINGS w aplikacji).
     mikrofonBrak: 'Telefon nie dał dźwięku z mikrofonu. Spróbuj jeszcze raz albo napisz pytanie.',
@@ -239,7 +239,13 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     const gora = el('div', { class: 'czat-gora' }, tryb === 'arkusz' ? el('span', { class: 'czat-uchwyt', 'aria-hidden': 'true' }) : null, historiaB, tytulL, miniChip, wskazB, rozwinB, poziomB, nowaB, zamknijB);
     const lista = el('div', { class: 'czat-lista', role: 'log', 'aria-live': 'polite', 'aria-label': 'Rozmowa z asystentem' });
     const stanL = el('p', { class: 'czat-stan', role: 'status', hidden: true });
-    const pole = el('textarea', { class: 'czat-tekst', rows: '1', placeholder: 'Zapytaj o auta…', 'aria-label': 'Pytanie do asystenta', enterkeyhint: 'send', autocomplete: 'off' });
+    const pole = el('textarea', { 'data-odslon': '', class: 'czat-tekst', rows: '1', placeholder: 'Zapytaj o auta…', 'aria-label': 'Pytanie do asystenta', enterkeyhint: 'send', autocomplete: 'off' });
+    // Tekst z mikrofonu odsłania się od lewej do prawej miękką krawędzią (od 14.12.2026, Jacek: „cokolwiek z dyktowania … fade in … jak w Claude”):
+    // robi to jezyk.js Wzornika (data-odslon), te same liczby co Dyktowanie, klawiatura Android i Sesje Kiro. Pisanie, wklejanie i poprawka stoją od razu.
+    // Tekst wstawiony nie z mowy (szkic, poprawka wysłanego pytania, Cofnij, pisane wcześniej, „O tym aucie”) też stoi od razu: naRaz wpisuje go
+    // klockiem Wzornika JezykWygladu.wpiszOdRazu.
+    if (window.JezykWygladu && JezykWygladu.odslaniaj) JezykWygladu.odslaniaj(pole);
+    const naRaz = (v) => { if (window.JezykWygladu && JezykWygladu.wpiszOdRazu) JezykWygladu.wpiszOdRazu(pole, v); else pole.value = v; };
     const mikB = przycisk('mikrofon', 'Powiedz pytanie', 'czat-mik');
     mikB.hidden = true;
     const wyslijB = przycisk('wyslij', 'Wyślij', 'czat-wyslij');
@@ -340,7 +346,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       ustawCofnij();
     }
     const poleNaDole = () => pole.scrollTop + pole.clientHeight >= pole.scrollHeight - 4;
-    { const sz = pamiec.czytaj('szkic', ''); if (typeof sz === 'string' && sz) pole.value = sz; }
+    { const sz = pamiec.czytaj('szkic', ''); if (typeof sz === 'string' && sz) naRaz(sz); }
     const naDol = () => { lista.scrollTop = lista.scrollHeight; };
     const usunPusto = () => { const p = lista.querySelector('.czat-pusto'); if (p) p.remove(); };
     function zapiszHistorie() {
@@ -470,7 +476,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       if (pracuje) return;
       edycja.aktywna = wl;
       edycja.id = null;
-      pole.value = wl ? '' : pamiec.czytaj('szkic', '');
+      naRaz(wl ? '' : pamiec.czytaj('szkic', ''));
       pole.placeholder = wl ? 'Nowe pytanie na stałe…' : 'Zapytaj o auta…';
       ikonaWyslij();
       rosnij();
@@ -483,7 +489,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       if (!edycja.aktywna) return;
       edycja.aktywna = false;
       edycja.id = null;
-      pole.value = pamiec.czytaj('szkic', '');
+      naRaz(pamiec.czytaj('szkic', ''));
       pole.placeholder = 'Zapytaj o auta…';
       ikonaWyslij();
       rosnij();
@@ -500,7 +506,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     function zmienJedno(p) {
       edycja.aktywna = true;
       edycja.id = p.id;
-      pole.value = p.t;
+      naRaz(p.t);
       pole.placeholder = 'Zmień pytanie…';
       ikonaWyslij();
       rosnij();
@@ -583,7 +589,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       tekst.addEventListener('click', () => {
         if (Date.now() < bezKlikuPyt) return;
         edycja.id = p.id;
-        pole.value = p.t;
+        naRaz(p.t);
         pole.placeholder = 'Zmień pytanie…';
         rosnij();
         przyciski();
@@ -786,7 +792,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       // Usunięty dymek rozmowy (od 7.11.2026): wraca na swoje miejsce, a Ponów zdejmuje go znowu.
       // Skasowany tekst w polu pytania (od 7.11.2026): wraca cały, a Ponów kasuje go znowu.
       if (k.pole) {
-        pole.value = ponow ? k.pole.po : k.pole.przed;
+        naRaz(ponow ? k.pole.po : k.pole.przed);
         bezCofnijPola = true;
         rosnij();
         przyciski();
@@ -1077,7 +1083,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
         const pisane = (pamiec.czytaj('pisane', []) || []).filter((w) => w && w.tekst && w.tekst !== pole.value && !wyslane.has(w.tekst.replace(/\s+/g, ' ').trim())).slice(0, 15);
         if (pisane.length) tresc.push(el('h4', { class: 'czat-grupa', text: 'Wpisane wcześniej' }), el('div', { class: 'czat-rozmowy' }, ...pisane.map((w) => {
           const b = el('button', { type: 'button', class: 'czat-rozmowa' }, el('span', { class: 'czat-rozmowa-tytul', text: w.tekst }), el('span', { class: 'czat-rozmowa-kiedy', text: kiedyKrotko(w.do) }));
-          b.addEventListener('click', () => { const bylo = pole.value; if (bylo.trim()) zapiszPisane(bylo); rysuj(); pole.value = w.tekst; bezCofnijPola = true; rosnij(); przyciski(); pole.focus({ preventScroll: true }); });
+          b.addEventListener('click', () => { const bylo = pole.value; if (bylo.trim()) zapiszPisane(bylo); rysuj(); naRaz(w.tekst); bezCofnijPola = true; rosnij(); przyciski(); pole.focus({ preventScroll: true }); });
           return el('div', { class: 'czat-wiersz' }, b);
         })));
         pobierzWspolne(() => { if (widokHistorii === 'historia') pokazHistorie('historia', true); });
@@ -1272,7 +1278,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       zapiszHistorie();
       poprawka = (Number(poprawka) || 0) + k;
       rysuj();
-      pole.value = t;
+      naRaz(t);
       rosnij();
       przyciski();
       pole.focus();
@@ -1337,7 +1343,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
         if (historia[i] && historia[i].kto === 'ja') { historia.pop(); zapiszHistorie(); }
         poprawka = (Number(poprawka) || 0) + 1;
         if (!widokHistorii) rysuj();
-        if (!pole.value.trim()) { pole.value = q; rosnij(); przyciski(); }
+        if (!pole.value.trim()) { naRaz(q); rosnij(); przyciski(); }
         stan('Zatrzymane. Popraw pytanie i wyślij.', 5000);
         return;
       }
@@ -1836,6 +1842,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (hal.otwarty) halCisza(); if (glos.stan !== 'nic') glosStop(false); return; }
       if (czeka.size) { zamknijStrumien(); sluchaj(); }
+      kluczZawczasu();
     });
 
     // ---------------------------------------------------------------- mikrofon (Soniox)
@@ -1874,13 +1881,23 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     // ale nie gadanie”). W pamięci stoi chwila odmowy, a dawne „false” nic już nie chowa.
     const BEZ_GLOSU_MS = 20 * 60000;
     let wlasnyZly = false;
-    const wlasnyKlucz = () => (!wlasnyZly && typeof window.SONIOX_KLUCZ === 'string' && window.SONIOX_KLUCZ.length > 20 ? window.SONIOX_KLUCZ : '');
+    // Własny klucz: wpisany przy budowie APK (telefon Jacka) albo, w stronie z Safari (iPhone Kasi, od 16.12.2026, reguła mowa-na-telefonie-bez-laptopa),
+    // wklejony w menu pod logo (app.js, „kasiomobile-soniox-klucz”). Klucza Jacka strona w sieci nie ma: bez własnego bierze tymczasowy z komputera i mówi o tym.
+    const wlasnyKlucz = () => {
+      if (wlasnyZly) return '';
+      if (typeof window.SONIOX_KLUCZ === 'string' && window.SONIOX_KLUCZ.length > 20) return window.SONIOX_KLUCZ;
+      try { const k = JSON.parse(localStorage.getItem('kasiomobile-soniox-klucz')); return typeof k === 'string' && k.length > 20 ? k : ''; } catch { return ''; }
+    };
     const glosWolno = () => { if (wlasnyKlucz()) return true; const v = pamiec.czytaj('glos', null); return !(typeof v === 'number' && Date.now() - v < BEZ_GLOSU_MS); };
     const zapiszGlos = (jest) => pamiec.zapisz('glos', jest ? true : Date.now());
     const mozeNagrywac = () => Boolean(natywny)
-      || Boolean(o.mikrofon && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && window.WebSocket);
+      || Boolean(o.mikrofon && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && window.WebSocket
+        // Soniox rozpoznaje WebM i Ogg, a nie MP4: Safari nagrywa WebM od 18.4, starszy iPhone mikrofonu nie dostaje (zamiast błędu po stuknięciu).
+        && ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].some((t) => MediaRecorder.isTypeSupported(t)));
     function pokazMik() {
       mikB.hidden = !(mozeNagrywac() && glosWolno());
+      // Mikrofon widać, więc klucz ma czekać w pamięci (kluczZawczasu sam sprawdza, czy już jest).
+      if (!mikB.hidden) setTimeout(kluczZawczasu, 0);
     }
     function pokazGlos() {
       const n = glos.stan !== 'nic';
@@ -1898,12 +1915,41 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     // nie ma i dalej prosi komputer. Gdy Soniox odrzuci własny klucz (401), do zamknięcia strony idzie dawna droga przez komputer.
     async function klucz() {
       if (wlasnyKlucz()) { glos.konf = null; return wlasnyKlucz(); }
-      const k = pamiec.czytaj('klucz', null);
-      if (k && k.klucz && Date.parse(k.do) - Date.now() > 120000) return k.klucz;
+      // Klucz zawczasu (od 16.12.2026, Jacek: mikrofon „TELEFON WIDE” nie czeka na laptopa): leży w pamięci od startu, więc stuknięcie go nie czeka.
+      // Jednorazowy znika po użyciu, a następny bierze kluczZawczasu po nagraniu. Dopiero bez klucza w pamięci stuknięcie pyta komputer, jak dawniej.
+      // Klucz, który właśnie jedzie z komputera w tle, stuknięcie czeka, zamiast prosić o drugi.
+      let k = zPamieci();
+      if (!k && zawczasuW) { await zawczasuW; k = zPamieci(); }
+      if (k) return k;
       const d = await zapytaj({ co: 'klucz' }, KLUCZ_MS);
       if (d && d.klucz) { pamiec.zapisz('klucz', d.jednorazowy ? null : { klucz: d.klucz, do: d.do }); glos.konf = d.konfiguracja || null; return d.klucz; }
       if (d && d.glos === false) { zapiszGlos(false); pokazMik(); }
       throw new Error(d && d.blad ? d.blad : ZDANIA.klucz);
+    }
+    // Klucz w tle (od 16.12.2026, reguła mowa-na-telefonie-bez-laptopa): przy starcie, po powrocie do aplikacji i po każdym nagraniu, gdy w pamięci
+    // nie ma klucza na co najmniej półtorej minuty; ważny 10 minut i odnawiany minutę przed końcem, póki aplikacja jest na wierzchu. Własny klucz
+    // (APK, wpisany przy budowie) nie potrzebuje komputera wcale. Minut Soniox nikt nie zgłasza: Łącznik z AI liczy je sam z jego statystyk.
+    let zawczasuW = null, zegarZawczasu = 0;
+    const zPamieci = () => {
+      const k = pamiec.czytaj('klucz', null);
+      if (!(k && k.klucz && Date.parse(k.do) - Date.now() > 15000)) return '';
+      if (k.jednorazowy) pamiec.zapisz('klucz', null);
+      glos.konf = k.konf || null;
+      return k.klucz;
+    };
+    async function kluczZawczasu() {
+      clearTimeout(zegarZawczasu);
+      if (wlasnyKlucz() || !mozeNagrywac() || !glosWolno() || zawczasuW || document.hidden || glos.stan !== 'nic') return;
+      const k = pamiec.czytaj('klucz', null), zostalo = k && k.klucz ? Date.parse(k.do) - Date.now() : 0;
+      if (zostalo <= 90000) {
+        zawczasuW = zapytaj({ co: 'klucz', zawczasu: true }, KLUCZ_MS).catch(() => null);
+        const d = await zawczasuW;
+        zawczasuW = null;
+        if (d && d.klucz) pamiec.zapisz('klucz', { klucz: d.klucz, do: d.do, jednorazowy: d.jednorazowy === true, konf: d.konfiguracja || null });
+        else if (d && d.glos === false) { zapiszGlos(false); pokazMik(); }
+      }
+      const n = pamiec.czytaj('klucz', null), ile = n && n.klucz ? Date.parse(n.do) - Date.now() - 60000 : 5 * 60000;
+      zegarZawczasu = setTimeout(kluczZawczasu, Math.max(30000, ile));
     }
     // Mikrofon słucha od stuknięcia (od 26.10.2026, Jacek: „działa, ale wolno … speed up bez poświęcania jakości”): klucz od komputera
     // (około 2 s przez ntfy.sh) i połączenie z Soniox idą w tle, a kawałki dźwięku czekają w kolejce i lecą do Soniox zaraz po połączeniu,
@@ -1937,7 +1983,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       } catch (e) { glosKoniec(e && /NotAllowed|Security/.test(e.name) ? ZDANIA.mikrofon : ZDANIA.mikrofonBrak); return; }
       if (glos.stan === 'nic') { glosSprzatnij(); return; }
       poziomGlosu(glos.media);
-      const typ = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
+      const typ = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((t) => MediaRecorder.isTypeSupported(t));
       // Kawałki sprzed połączenia czekają tutaj; pusty kawałek (koniec dźwięku) idzie zawsze po nich.
       const kolejka = [];
       let ws = null, koniecDzwieku = false;
@@ -2051,6 +2097,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       if (glos.stan === 'nic') return;
       const ws = glos.ws;
       Object.assign(glos, { stan: 'nic', ws: null });
+      setTimeout(kluczZawczasu, 300);
       clearTimeout(glos.zegar);
       clearTimeout(glos.cisza);
       clearTimeout(glos.zegarKlucza);
@@ -2280,7 +2327,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       const k = hal.korzen;
       const szkic = hal.szkic || '';
       Object.assign(hal, { korzen: null, oko: null, napis: null, pracuje: false, szkic: '' });
-      pole.value = szkic;
+      naRaz(szkic);
       rosnij();
       przyciski();
       // Oko gaśnie jak w filmie, potem znika cała scena.
@@ -2319,7 +2366,7 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       if (widokHistorii) rysuj();
       const bylo = pole.value.replace(/\s+$/, '');
       if (bylo) zapiszPisane(bylo);
-      pole.value = bylo ? bylo + '\n' + t : t;
+      naRaz(bylo ? bylo + '\n' + t : t);
       bezCofnijPola = true;
       rosnij();
       przyciski();

@@ -1711,6 +1711,23 @@
       suwak.addEventListener('input', () => { ile.textContent = `${suwak.value} s`; try { localStorage.setItem('kasiomobile-cisza-s', JSON.stringify(Number(suwak.value))); } catch { /* pełna pamięć */ } });
       menuOtomoto.append(el('p', { class: 'menu-otomoto-tytul', 'aria-hidden': 'true', text: 'Mikrofon' }),
         el('label', { class: 'menu-cisza' }, el('span', { class: 'menu-cisza-wiersz' }, el('span', { text: 'Kończy po ciszy' }), ile), suwak));
+      // Własny klucz Soniox (od 16.12.2026, reguła mowa-na-telefonie-bez-laptopa: Kasia na iPhonie dostaje własny klucz albo jasną informację, nie klucz Jacka
+      // bez słowa). Tylko w stronie bez klucza z budowy (Safari na iPhonie): APK Jacka ma swój. Zły klucz (Soniox odpowie 401) czat odkłada do zamknięcia strony.
+      if (!(typeof window.SONIOX_KLUCZ === 'string' && window.SONIOX_KLUCZ.length > 20)) {
+        let jest = '';
+        try { const v = JSON.parse(localStorage.getItem('kasiomobile-soniox-klucz')); if (typeof v === 'string') jest = v; } catch { /* bez pamięci */ }
+        const opis = el('span', { class: 'menu-klucz-opis', id: 'menu-klucz-opis' });
+        const pokaz = (v) => { opis.textContent = v ? 'Mikrofon łączy się z Soniox Twoim kluczem, bez komputera Jacka.' : 'Bez własnego klucza mikrofon bierze klucz z komputera Jacka, gdy ten jest włączony.'; };
+        const pole = el('input', { class: 'menu-klucz-pole', type: 'text', value: jest, placeholder: 'Wklej klucz z soniox.com', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', 'aria-describedby': 'menu-klucz-opis' });
+        pole.addEventListener('input', () => {
+          const v = pole.value.trim(), dobry = /^[A-Za-z0-9_.-]{20,}$/.test(v);
+          pole.setAttribute('aria-invalid', String(Boolean(v) && !dobry));
+          try { if (dobry) localStorage.setItem('kasiomobile-soniox-klucz', JSON.stringify(v)); else if (!v) localStorage.removeItem('kasiomobile-soniox-klucz'); } catch { /* pełna pamięć */ }
+          pokaz(dobry);
+        });
+        pokaz(/^[A-Za-z0-9_.-]{20,}$/.test(jest));
+        menuOtomoto.append(el('label', { class: 'menu-cisza menu-klucz' }, el('span', { class: 'menu-cisza-wiersz' }, el('span', { text: 'Twój klucz Soniox' })), pole, opis));
+      }
     }
     // Próba przewijania „Przewijanie (próba)” stała tu od 29.10 do 1.11.2026. Jacek, 1.11.2026: „ostatnie dwie pozycje są na temat przewijania
     // ekranu … oczywiście ja nie chcę”. Android przewija listę jak stronę (korzen), bez wyboru.

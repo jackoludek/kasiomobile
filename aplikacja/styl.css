@@ -360,6 +360,11 @@ body.okno main { margin-bottom: env(safe-area-inset-bottom); }
 .menu-cisza-wiersz { display: flex; justify-content: space-between; gap: 16px; color: var(--tekst); }
 .menu-cisza-ile { font-weight: 600; font-variant-numeric: tabular-nums; }
 .menu-cisza input[type="range"] { width: 100%; height: 48px; margin: 0; accent-color: var(--akcent); }
+/* Własny klucz Soniox w stronie z Safari (od 16.12.2026): pole w tej samej karcie co suwak ciszy, opis drugim planem. */
+.menu-klucz { margin-top: 8px; padding-bottom: 12px; }
+.menu-klucz-pole { box-sizing: border-box; width: 100%; height: 44px; margin-top: 4px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--wlos); background: var(--tlo); color: var(--tekst); font: inherit; font-size: 16px; }
+.menu-klucz-pole[aria-invalid="true"] { border-color: #d70015; }
+.menu-klucz-opis { color: var(--tekst2); font-size: 13px; line-height: 18px; max-width: 32ch; }
 @media (prefers-color-scheme: dark) { .menu-cisza { box-shadow: 0 0 0 1px #48484a; } }
 .menu-otomoto button {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px;
