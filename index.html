@@ -3717,7 +3717,9 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     // Klucz w tle (od 16.12.2026, reguła mowa-na-telefonie-bez-laptopa): przy starcie, po powrocie do aplikacji i po każdym nagraniu, gdy w pamięci
     // nie ma klucza na co najmniej półtorej minuty; ważny 10 minut i odnawiany minutę przed końcem, póki aplikacja jest na wierzchu. Własny klucz
     // (APK, wpisany przy budowie) nie potrzebuje komputera wcale. Minut Soniox nikt nie zgłasza: Łącznik z AI liczy je sam z jego statystyk.
-    let zawczasuW = null, zegarZawczasu = 0;
+    // zawczasuNie: chwila, gdy komputer nie odpowiedział na klucz w tle (laptop śpi albo bez sieci).
+    let zawczasuW = null, zegarZawczasu = 0, zawczasuNie = 0;
+    const kluczWPamieci = () => { const k = pamiec.czytaj('klucz', null); return Boolean(k && k.klucz && Date.parse(k.do) - Date.now() > 15000); };
     const zPamieci = () => {
       const k = pamiec.czytaj('klucz', null);
       if (!(k && k.klucz && Date.parse(k.do) - Date.now() > 15000)) return '';
@@ -3730,9 +3732,10 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
       if (wlasnyKlucz() || !mozeNagrywac() || !glosWolno() || zawczasuW || document.hidden || glos.stan !== 'nic') return;
       const k = pamiec.czytaj('klucz', null), zostalo = k && k.klucz ? Date.parse(k.do) - Date.now() : 0;
       if (zostalo <= 90000) {
-        zawczasuW = zapytaj({ co: 'klucz', zawczasu: true }, KLUCZ_MS).catch(() => null);
+        zawczasuW = zapytaj({ co: 'klucz', zawczasu: true }, Number(window.KM_KLUCZ_MS) || KLUCZ_MS).catch(() => null);
         const d = await zawczasuW;
         zawczasuW = null;
+        zawczasuNie = d ? 0 : Date.now();
         if (d && d.klucz) pamiec.zapisz('klucz', { klucz: d.klucz, do: d.do, jednorazowy: d.jednorazowy === true, konf: d.konfiguracja || null });
         else if (d && d.glos === false) { zapiszGlos(false); pokazMik(); }
       }
@@ -3746,6 +3749,13 @@ const autorZ = (skad) => (skad === 'iPhone' || (skad !== 'Android' && skad !== '
     // dopiero po połączeniu, jak dawniej. Gdy klucza nie ma po 3 s, pod polem stoi, że komputer jeszcze łączy rozpoznawanie mowy.
     async function glosStart() {
       if (glos.stan !== 'nic' || pracuje) return;
+      // Komputer przed chwilą nie odpowiedział na klucz w tle, a w pamięci klucza nie ma (od 16.12.2026; Safari na iPhonie Kasi bez własnego klucza,
+      // gdy laptop śpi): od razu jedno zdanie, co zrobić, zamiast słuchać 20 s na darmo. Klucz w tle próbuje od nowa, więc po przebudzeniu laptopa wraca sam.
+      if (!wlasnyKlucz() && !zawczasuW && zawczasuNie && Date.now() - zawczasuNie < 120000 && !kluczWPamieci()) {
+        stan(ZDANIA.klucz, 7000); uz('mik', 'bez klucza'); if (hal.otwarty) halNapis(ZDANIA.klucz);
+        kluczZawczasu();
+        return;
+      }
       Object.assign(glos, { stan: 'start', gotowe: '', tym: '', przed: hal.otwarty ? '' : pole.value.replace(/\s+$/, ''), pomin: 0, ostatnio: null, dykt: '', wyslij: true, konczy: false, maKlucz: false, czekaNaKlucz: false });
       uz('mik', 'start');
       pokazGlos();
