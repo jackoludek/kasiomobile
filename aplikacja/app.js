@@ -236,9 +236,11 @@
     const h = plik('katalog'), p = typeof DecompressionStream === 'function' ? plik('katalog-pelny') : null;
     const pelny = () => Boolean(p && p.czas() && p.czas() >= h.czas() - 300);
     // Lekka kopia pełnego pliku o tym samym czasie; gdy jej nie ma, robi ją raz z pełnego (po pobraniu, zanim ramka pokaże nowy katalog).
+    // Czas kopii leży w IndexedDB razem z nią: localStorage WebView zapisuje na dysk dopiero po ok. 5 s, więc aplikacja zamknięta wcześniej
+    // dzieliła katalog przy każdym starcie od nowa (19.12.2026, pomiar na telefonie: oferty po 2,0 s zamiast 1,2 s).
     const lekki = async () => {
-      const czas = p.czas();
-      if (pamiec.czytaj('katalog-lekki-czas', 0) === czas) { const t = await schowek.czytaj('katalog-lekki'); if (t) return t; }
+      const czas = String(p.czas());
+      if ((await schowek.czytaj('katalog-lekki-czas')) === czas) { const t = await schowek.czytaj('katalog-lekki'); if (t) return t; }
       const t = await p.tresc();
       if (!t) return null;
       try {
@@ -246,7 +248,7 @@
         if (!k) return t;
         await SZCZEGOLY.zapisz(k.szczegoly);
         await schowek.zapisz('katalog-lekki', k.html);
-        pamiec.zapisz('katalog-lekki-czas', czas);
+        await schowek.zapisz('katalog-lekki-czas', czas);
         return k.html;
       } catch { return t; }
     };
