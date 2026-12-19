@@ -119,8 +119,39 @@
         }
         pamiec.zapisz('plik-' + n, tekst);
       },
+      // Czy plik jest, bez czytania całego (od 19.12.2026: start czytał 14 MB katalogu tylko po to, żeby sprawdzić, że jest).
+      async ma(n) {
+        if (s.rodzaj === 'IndexedDB') {
+          try { return (await zadanie('readonly', (o) => o.count(n))) > 0; } catch { s.rodzaj = 'localStorage'; }
+        }
+        return pamiec.czytaj('plik-' + n, null) !== null;
+      },
     };
     return s;
+  })();
+  // Szczegóły aut z pełnego katalogu, po jednym rekordzie na auto (od 19.12.2026, lekki start). Osobna baza, żeby nie podnosić wersji „auta”.
+  const SZCZEGOLY = (() => {
+    let baza = null;
+    const otworz = () => baza || (baza = new Promise((ok, zle) => {
+      const r = indexedDB.open('auta-szczegoly', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('auta');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => zle(r.error);
+    }));
+    const zadanie = async (tryb, f) => {
+      const db = await otworz();
+      return new Promise((ok, zle) => {
+        const t = db.transaction('auta', tryb);
+        const r = f(t.objectStore('auta'));
+        t.oncomplete = () => ok(r && r.result);
+        t.onerror = () => zle(t.error);
+        t.onabort = () => zle(t.error);
+      });
+    };
+    return {
+      zapisz: (mapa) => zadanie('readwrite', (o) => { o.clear(); for (const [id, d] of Object.entries(mapa)) o.put(d, id); return null; }),
+      async daj(id) { try { return (await zadanie('readonly', (o) => o.get(id))) ?? null; } catch { return null; } },
+    };
   })();
 
 
@@ -159,7 +190,7 @@
         return t;
       },
       async sprawdz() {
-        if (p.czas()) await p.tresc();
+        if (p.czas() && !(await schowek.ma(nazwa))) zapomnij(); // system wyczyścił pamięć strony: pobierzemy plik od nowa
         const w = await wiadomosci(`${KANAL}-${nazwa}`, pamiec.czytaj(nazwa + '-od', 'all'));
         if (!w.length) return false;
         const ostatni = w[w.length - 1].id;
@@ -183,12 +214,45 @@
   // (strona w sieci), a „-katalog-pelny” cały katalog z benzyną i manualem, w gzip. Ta wersja bierze pełny, gdy go ma i nie jest starszy od hybryd (pełny
   // idzie przy każdym skanie, hybrydy rzadziej), a bez niego albo bez rozpakowywania w przeglądarce hybrydy. Czas to nowszy z obu, więc „katalog nowszy niż
   // prośba” działa jak dotąd. Testy wpisują do schowka sam „katalog”.
+  // Lekki start (od 19.12.2026, etap 1 remontu; pomiar na telefonie Jacka: oferty po 1,33 s zamiast 1,54 s, pamięć po starcie ok. 320 zamiast 370–580 MB):
+  // pełny katalog to w 87% szczegóły aut, które otwiera się po jednym, a ramka czytała je wszystkie przy każdym starcie. Po pobraniu nowego pliku
+  // aplikacja raz dzieli go na lekką kopię (lista aut, a ze szczegółów tylko opis i dane techniczne dla szukania, flaga „szczegolyOsobno”) i szczegóły
+  // w osobnej bazie. Strona katalogu Skanera z hakiem (napis „szczegolyOsobno” w kodzie) pyta wtedy o szczegóły auta wiadomością { skaner: 'szczegoly' },
+  // a odpowiada ją nasłuch niżej. Strona bez haka, brak IndexedDB albo błąd podziału: pełny plik jak dotąd.
+  const ZNACZNIK_OFF = '<script type="application/json" id="we-offline">';
+  function lekkaKopia(html) {
+    if (schowek.rodzaj !== 'IndexedDB' || !html.includes('szczegolyOsobno')) return null;
+    const a = html.indexOf(ZNACZNIK_OFF), b = a < 0 ? -1 : html.indexOf('</script>', a);
+    if (b < 0) return null;
+    const d = JSON.parse(html.slice(a + ZNACZNIK_OFF.length, b));
+    if (d.szczegolyOsobno || !d.szczegoly) return null;
+    const pelne = d.szczegoly;
+    d.szczegoly = Object.fromEntries(Object.entries(pelne).map(([id, s]) => [id, { rekord: { description: s && s.rekord && s.rekord.description, specs: s && s.rekord && s.rekord.specs } }]));
+    d.szczegolyOsobno = true;
+    const json = JSON.stringify(d).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+    return { html: html.slice(0, a + ZNACZNIK_OFF.length) + json + html.slice(b), szczegoly: pelne };
+  }
   const KATALOG = (() => {
     const h = plik('katalog'), p = typeof DecompressionStream === 'function' ? plik('katalog-pelny') : null;
     const pelny = () => Boolean(p && p.czas() && p.czas() >= h.czas() - 300);
+    // Lekka kopia pełnego pliku o tym samym czasie; gdy jej nie ma, robi ją raz z pełnego (po pobraniu, zanim ramka pokaże nowy katalog).
+    const lekki = async () => {
+      const czas = p.czas();
+      if (pamiec.czytaj('katalog-lekki-czas', 0) === czas) { const t = await schowek.czytaj('katalog-lekki'); if (t) return t; }
+      const t = await p.tresc();
+      if (!t) return null;
+      try {
+        const k = lekkaKopia(t);
+        if (!k) return t;
+        await SZCZEGOLY.zapisz(k.szczegoly);
+        await schowek.zapisz('katalog-lekki', k.html);
+        pamiec.zapisz('katalog-lekki-czas', czas);
+        return k.html;
+      } catch { return t; }
+    };
     return {
       czas: () => (pelny() ? p.czas() : h.czas()),
-      async tresc() { if (pelny()) { const t = await p.tresc(); if (t) return t; } return h.tresc(); },
+      async tresc() { if (pelny()) { const t = await lekki(); if (t) return t; } return h.tresc(); },
       async sprawdz() {
         const [a, b] = await Promise.allSettled([h.sprawdz(), p ? p.sprawdz() : Promise.resolve(false)]);
         if (a.status === 'rejected' && (!p || b.status === 'rejected')) throw a.reason;
@@ -1832,6 +1896,14 @@
     // (zwykle Podium). Sam Escape w Atlasie wysyła to samo, ale liczy się tylko zaraz po naszym Wstecz.
     if (d.kasiomobile === 'zamknij-poradnik' && Date.now() - atlasWstecz < 2000) { atlasWstecz = 0; zAtlasuWstecz(); }
   });
+  // Szczegóły auta dla lekkiej kopii katalogu (od 19.12.2026): strona katalogu w ramce pyta { skaner: 'szczegoly', id, nr },
+  // a dostaje { skaner: 'szczegoly', id, nr, dane } z rekordem z pełnego pliku albo dane: null.
+  addEventListener('message', async (e) => {
+    const d = e.data, r = document.getElementById('ramka-katalogu');
+    if (!d || d.skaner !== 'szczegoly' || typeof d.id !== 'string' || !r || e.source !== r.contentWindow) return;
+    const dane = await SZCZEGOLY.daj(d.id);
+    try { e.source.postMessage({ skaner: 'szczegoly', id: d.id, nr: d.nr, dane }, '*'); } catch { /* ramka się przeładowała */ }
+  });
   // Wstecz z Atlasu: na pierwszą pigułkę zakładki, a gdy Atlas sam stoi na pierwszej (rząd przestawiony), na pierwszą zakładkę.
   function zAtlasuWstecz() {
     const pierwsza = RZEDY_PIGULEK[Z_ATLASEM].kolejnosc()[0];
@@ -2785,8 +2857,9 @@
   }
 
   // ---------------------------------------------------------------- start
-  const naStarcie = Promise.all([schowek.czytaj('katalog'), schowek.czytaj('kalkulator'), schowek.czytaj('historia'), schowek.czytaj('modele')])
-    .then(([k, c, h, md]) => ({ katalog: Boolean(k), kalkulator: Boolean(c), historia: Boolean(h), modele: Boolean(md) }));
+  // Katalog to którykolwiek z dwóch plików (od 19.12.2026 plik dla starszych wersji przychodzi raz na dobę i wygasa po 3 godzinach).
+  const naStarcie = Promise.all([schowek.ma('katalog'), schowek.ma('katalog-pelny'), schowek.ma('kalkulator'), schowek.ma('historia'), schowek.ma('modele')])
+    .then(([k, kp, c, h, md]) => ({ katalog: Boolean(k || kp), kalkulator: Boolean(c), historia: Boolean(h), modele: Boolean(md) }));
   // Ostatnia zakładka i pigułki nazwą. Dawne „Nowe” (do 19.10.2026) i brak zapisu dają Ogłoszenia, a dawna zakładka „Historia”
   // (do 24.10.2026) Ogłoszenia z pigułką Historia.
   const zapisana = pamiec.czytaj('zakladka', null);
