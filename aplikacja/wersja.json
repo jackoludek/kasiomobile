@@ -1,17 +1,17 @@
 {
-  "zbudowano": "2026-12-19T14:58:18Z",
-  "skrot": "56268303de280366ae969e1891aa67b3757858fd85c2595085233ef569ab7435",
+  "zbudowano": "2026-12-19T20:43:25Z",
+  "skrot": "b304b14974a7f2e7283d5f35ee5bcd5287763152c0fadbd4bc66c6d7001f861f",
   "minPowloka": 2,
   "pliki": {
     "Inter - licencja SIL OFL 1.1.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
-    "app.js": "866b75f7fd72273acca3be2e0a736f369a0e7b1bcf70471c22ebcb425dec498b",
+    "app.js": "1f3df8220f491ae6bb0eb4de72ed4d15a6341b78d06563f95fe3c0df351be34c",
     "czat.css": "8549f0f4705453c2ff2fa928aba2d804c2a45a908693231881cc57237c4713af",
     "czat.js": "dcd6473a68cdc15efb277cf6b7325e34e30affd36e4450dd26457892a1e44f70",
     "index.html": "6c8a63df96c29924547afaf5d7336df55b79f764d22d1fbe5d9c56ed285f3725",
     "inter.woff2": "985723b19f9ad12e30a5c3f2b0ddde39a557987d78f890df1ed8e264bde88f2c",
     "jezyk.js": "fed43c857c51fc18888c89f6bd190ca62ffc0f3bcf24397b112f5e5b6af57442",
     "logo.svg": "0074766e8cdee1897bc20c7abfecacf8f827471ecabda02e54c190c7b8e05763",
-    "styl.css": "e6f6079d6011c2e4d07ca3e403237784e6689c489ac45f5a18e8e922f9c9d3b0",
-    "test.js": "360429742c44372b88ce90fa07356de35e0ae4da54165b4b3c68e650b67f5316"
+    "styl.css": "d88144d15959d6d0911ff4fd683b4ae1aa8ab345fa115fa3452b0ce9ada13d6f",
+    "test.js": "ddaf8e03491bb9857863b7ea141068855dac7c750abf9ebd9d18c8874cd3f703"
   }
 }

@@ -1485,8 +1485,15 @@
   const RUCH = 'transform 240ms cubic-bezier(.2, 0, 0, 1), box-shadow 240ms ease, background-color 240ms ease';
   const UNIES = 'box-shadow 120ms ease, background-color 120ms ease';
   // o: rodzic (w nim stoją elementy, obok siebie), elementy, klucz w pamięci, id(element) do zapisu, nazwa(element) dla czytnika
-  // ekranu, cofnij (opis przycisku „Cofnij”), przytrzymanie (palec może zacząć przytrzymaniem 450 ms), podniesiony (woła, gdy element
+  // ekranu, cofnij (opis przycisku „Cofnij”), przytrzymanie (palec zaczyna przytrzymaniem przez czas systemu), podniesiony (woła, gdy element
   // ruszył). Oddaje { kolejnosc(), ustaw(), przerwij() }.
+  // Czas przytrzymania palcem jak w systemie (zasada 10, D-213, Jacek 19.12.2026 wieczorem: „industry standard”): na Androidzie z aplikacji
+  // przez most WzornikSystem (ViewConfiguration.getLongPressTimeout(), czytany przy każdym dotyku), bez mostu 0,5 s na iPhonie i iPadzie,
+  // 400 ms gdzie indziej. Mysz dalej od 6 px, bez czekania.
+  const czasPalca = () => {
+    try { const m = window.WzornikSystem; const v = m && m.przytrzymanie ? +m.przytrzymanie() : 0; if (v > 0) return v; } catch { /* most zamknięty */ }
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 500 : 400;
+  };
   function rzadPrzestawiany(o) {
     const { rodzic, elementy } = o, ids = elementy.map(o.id);
     const ulozone = () => [...elementy].sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
@@ -1556,14 +1563,17 @@
         bylRuch: false, l0: b.offsetLeft, min: w[0].offsetLeft, max: ost.offsetLeft + ost.offsetWidth - b.offsetWidth });
       // Przechwycenie od razu: ruch i puszczenie wracają tu także spoza rzędu, więc nic nie zostaje uniesione.
       try { b.setPointerCapture(e.pointerId); } catch { /* wskaźnik z testu */ }
-      if (!ciag.mysz && (typeof o.przytrzymanie === 'function' ? o.przytrzymanie() : o.przytrzymanie)) ciag.zegar = setTimeout(podnies, 450);
+      if (!ciag.mysz && (typeof o.przytrzymanie === 'function' ? o.przytrzymanie() : o.przytrzymanie)) ciag.zegar = setTimeout(podnies, czasPalca());
     });
     rodzic.addEventListener('pointermove', (e) => {
       if (!ciag.b || e.pointerId !== ciag.id) return;
       if (!ciag.aktywne) {
         const dx = Math.abs(e.clientX - ciag.x), dy = Math.abs(e.clientY - ciag.y);
-        if (ciag.mysz ? dx >= 6 : dx >= 10 && dx >= dy) podnies();
-        else { if (!ciag.mysz && dy > 10) { clearTimeout(ciag.zegar); ciag.b = null; } return; }
+        // Zasada 10 (D-210, remanent przestawiania 19.12.2026, Jacek w Fiszkach: „ufam twojemu wyborowi”): palec rusza tylko po
+        // przytrzymaniu przez czas systemu, a ruch przed tym czasem to przewijanie albo zwykłe stuknięcie. Do 19.12 zakładka ruszała też od razu
+        // ruchem w bok (20.10.2026). Mysz dalej od 6 px.
+        if (ciag.mysz && dx >= 6) podnies();
+        else { if (!ciag.mysz && (dx > 10 || dy > 10)) { clearTimeout(ciag.zegar); ciag.b = null; } return; }
       }
       e.preventDefault();
       // Sąsiad ustępuje, gdy ciągnięty zakryje go do połowy, czyli gdy jego brzeg minie środek sąsiada (jak w iOS). Próg w obie
@@ -1591,9 +1601,8 @@
       b.style.transform = '';
       const k = rzad.kolejnosc();
       if (!przerwane && k.join() !== ciag.start.join()) zmiana(ciag.start, k, b);
-      // Przytrzymane i puszczone w miejscu to stuknięcie (28.10.2026, Jacek: „mimo że mam go podświetlony ramką … nie przeskoczyło”): zakładka albo pigułka się wybiera.
-      // Po długim dotknięciu przeglądarka sama nie klika, więc klik idzie stąd, a drugi, gdyby przyszedł, zatrzymuje bylRuch.
-      else if (!przerwane && e.type === 'pointerup' && Math.abs(e.clientX - ciag.x) < 10 && Math.abs(e.clientY - ciag.y) < 10) { ciag.bylRuch = false; b.click(); ciag.bylRuch = true; }
+      // Przytrzymane i puszczone w miejscu nie klika (zasada 10, D-210, od 19.12.2026; do tej pory klikało, decyzja z 28.10.2026):
+      // podniesienie znaczy „przestawiam”, a krótkie stuknięcie zostaje kliknięciem. Klik, gdyby przyszedł, zatrzymuje bylRuch.
     }
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) rodzic.addEventListener(t, koniecCiagniecia);
     // Puszczenie po ciągnięciu nie jest stuknięciem: klik nie dochodzi do elementu (zakładka się nie zmienia, czat się nie otwiera).
@@ -1622,8 +1631,8 @@
     }
     return rzad;
   }
-  // Na telefonie przytrzymanie należy do całej nawigacji (2 s przenoszą ją wyżej, „przenoszenie” niżej), więc zakładki i pigułki przestawia
-  // tam ruch w bok, a przytrzymanie 450 ms tylko na szerokim ekranie, gdzie nawigacja stoi w miejscu.
+  // Zakładki i pigułki przestawia przytrzymanie przez czas systemu i ruch (zasada 10, od 19.12.2026), a całą nawigację przytrzymanie wolnego miejsca w pasie
+  // (przenoszenie niżej). Do 19.12.2026 na telefonie zakładka ruszała też od razu ruchem w bok.
   const ZAKLADKI = rzadPrzestawiany({ rodzic: pasekZakladek, elementy: segmenty, klucz: 'kolejnosc', id: (b) => WIDOKI[segmenty.indexOf(b)],
     nazwa: (b) => b.textContent.trim(), cofnij: 'Cofnij przestawienie zakładek', przytrzymanie: true, podniesiony: () => przerwijPasek() });
   // Kolejność pigułek w pamięci pod identyfikatorem zakładki (do 25.10.2026 pod jej numerem, raz przepisana). Katalag ma od wieczora
@@ -1739,6 +1748,144 @@
     const ktore = marki.length > 3 ? `${marki.slice(0, 3).join(', ')} i inne` : marki.length > 1 ? `${marki.slice(0, -1).join(', ')} i ${marki[marki.length - 1]}` : marki[0];
     return { nazwa: `${w.nazwa.replace(/,?\s*każda marka\s*$/i, '')}, ${ktore}`, adres: u.toString() };
   }
+  // <menu-przestawiane> Ten kawałek, aż do </menu-przestawiane>, wkleja też Komputer\zbuduj-auta.js do okna na komputerze: zmieniasz go tylko tutaj.
+  // Menu pod logo i napisem przestawia się jak reszta (od 19.12.2026, Jacek: „Wszystko da się przestawiać … itemy w menu … cała sekcja … Nie lubię
+  // zamrożonych rzeczy”): pozycje w dziale i całe działy. Menu to dzieci div.menu-dzial[data-dzial] z tytułem p.menu-otomoto-tytul (uchwyt działu)
+  // i pozycjami [data-poz] (przycisk cały, wiersz z suwakiem albo polem tylko za napis .menu-cisza-wiersz). Palec rusza po przytrzymaniu przez
+  // czas systemu (o.czas()), a ruch o ponad 10 px wcześniej to przewijanie albo stuknięcie; mysz od 6 px ruchu, bez czekania. Alt+↑ ↓ przestawia
+  // pozycję z fokusem, Alt+Shift+↑ ↓ jej dział. Kolejność leży w pamięci (o.klucz('menu-dzialy'), o.klucz('menu-dzial-<id>')); pozycja spoza
+  // zapisu (nowa) staje za swoim poprzednikiem. Każde przestawienie idzie do o.zmiana(rzad, przed, po, opis), a rzad.ustaw(k, true) je odwraca,
+  // także gdy menu jest już zamknięte (wtedy zostaje sam zapis). Przytrzymane i puszczone w miejscu nie klika, a klik po przeciągnięciu nie dochodzi.
+  function menuPrzestawiane(menu, o) {
+    const ruchSpokojny = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const PRZEJAZD = 'transform 240ms cubic-bezier(.2, 0, 0, 1), box-shadow 240ms ease';
+    function lista(kontener, elementy, klucz, id, nazwa, uchwyt) {
+      const ids = elementy.map(id);
+      const ulozone = () => [...elementy].sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+      const rzad = {
+        elementy, uchwyt, nazwa, id,
+        kolejnosc: () => ulozone().map(id),
+        ustaw(k, zapisz) {
+          const teraz = ulozone(), za = teraz[teraz.length - 1].nextSibling;
+          for (const x of k) { const i = ids.indexOf(x); if (i >= 0) kontener.insertBefore(elementy[i], za); }
+          if (zapisz) o.zapisz(o.klucz(klucz), rzad.kolejnosc());
+        },
+      };
+      const zapis = o.czytaj(o.klucz(klucz));
+      if (Array.isArray(zapis)) {
+        const k = zapis.map(String).filter((x, j, a) => ids.includes(x) && a.indexOf(x) === j);
+        ids.forEach((x, i) => { if (!k.includes(x)) k.splice(i ? k.indexOf(ids[i - 1]) + 1 : 0, 0, x); });
+        rzad.ustaw(k, false);
+      }
+      return rzad;
+    }
+    const dzialy = [...menu.children].filter((d) => d.matches('.menu-dzial[data-dzial]'));
+    if (!dzialy.length) return;
+    const tytulDzialu = (d) => (d.querySelector('.menu-otomoto-tytul') || d).textContent.trim();
+    const rzedy = [lista(menu, dzialy, 'menu-dzialy', (d) => d.dataset.dzial, tytulDzialu, (d, t) => Boolean(t.closest('.menu-otomoto-tytul')))];
+    for (const d of dzialy) {
+      const poz = [...d.children].filter((x) => x.matches('[data-poz]'));
+      if (poz.length) rzedy.push(lista(d, poz, 'menu-dzial-' + d.dataset.dzial, (x) => x.dataset.poz, (x) => ((x.querySelector('.menu-otomoto-nazwa, .menu-cisza-wiersz > span') || x).textContent || '').trim(),
+        (x, t) => (x.matches('button') ? true : Boolean(t.closest('.menu-cisza-wiersz')) && !t.closest('input, output'))));
+    }
+    // Pozycja ma pierwszeństwo przed działem, w którym stoi: dział rusza tylko za swój tytuł.
+    const znajdz = (t) => {
+      for (const r of [...rzedy.slice(1), rzedy[0]]) { const b = r.elementy.find((x) => x.contains(t)); if (b && r.uchwyt(b, t)) return { r, b }; }
+      return null;
+    };
+    const ciag = { r: null, b: null, id: 0, x: 0, y: 0, mysz: false, aktywne: false, bylRuch: false, zegar: 0, start: null, y0: 0, min: 0, max: 0 };
+    const widoczne = (r) => r.elementy.filter((x) => !x.hidden).sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+    function podnies() {
+      clearTimeout(ciag.zegar);
+      ciag.aktywne = true;
+      ciag.bylRuch = true; // przytrzymanie bez ruchu też nie jest stuknięciem
+      ciag.b.classList.add('ciagniety');
+      ciag.b.style.transition = ruchSpokojny ? 'none' : 'box-shadow 120ms ease';
+      ciag.b.style.transform = 'scale(1.03)';
+    }
+    function nies(e) {
+      const b = ciag.b, y = Math.min(Math.max(ciag.y0 + e.clientY - ciag.y, ciag.min), ciag.max);
+      b.style.transform = 'translateY(' + (y - b.offsetTop) + 'px) scale(1.03)';
+      return y;
+    }
+    function przestawSasiada(s, przed) {
+      const bylo = s.getBoundingClientRect().top;
+      s.parentElement.insertBefore(s, przed);
+      if (ruchSpokojny) return;
+      s.style.transition = 'none';
+      s.style.transform = 'translateY(' + (bylo - s.getBoundingClientRect().top) + 'px)';
+      void s.offsetWidth;
+      s.style.transition = PRZEJAZD;
+      s.style.transform = '';
+    }
+    function zmiana(r, przed, po, b) {
+      o.zapisz(o.klucz(r === rzedy[0] ? 'menu-dzialy' : 'menu-dzial-' + b.parentElement.dataset.dzial), po);
+      o.zmiana(r, przed, po, r.nazwa(b) + ': miejsce ' + (po.indexOf(r.id(b)) + 1) + ' z ' + po.length);
+    }
+    menu.addEventListener('pointerdown', (e) => {
+      if (ciag.aktywne || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const z = znajdz(e.target);
+      if (!z || widoczne(z.r).length < 2) return;
+      clearTimeout(ciag.zegar);
+      const w = widoczne(z.r), ost = w[w.length - 1];
+      Object.assign(ciag, { r: z.r, b: z.b, id: e.pointerId, x: e.clientX, y: e.clientY, mysz: e.pointerType === 'mouse', aktywne: false, bylRuch: false, start: z.r.kolejnosc(),
+        y0: z.b.offsetTop, min: w[0].offsetTop, max: ost.offsetTop + ost.offsetHeight - z.b.offsetHeight });
+      if (!ciag.mysz) ciag.zegar = setTimeout(podnies, o.czas());
+    });
+    menu.addEventListener('pointermove', (e) => {
+      if (!ciag.b || e.pointerId !== ciag.id) return;
+      if (!ciag.aktywne) {
+        const dx = Math.abs(e.clientX - ciag.x), dy = Math.abs(e.clientY - ciag.y);
+        if (ciag.mysz && dy >= 6) { try { ciag.b.setPointerCapture(e.pointerId); } catch { /* wskaźnik z testu */ } podnies(); }
+        else { if (!ciag.mysz && (dx > 10 || dy > 10)) { clearTimeout(ciag.zegar); ciag.b = null; } return; }
+      }
+      e.preventDefault();
+      // Sąsiad ustępuje, gdy ciągnięty zakryje go do połowy; szybki ruch mija czasem kilka naraz, więc po jednym.
+      for (let i = 0; i < ciag.r.elementy.length; i++) {
+        const y = nies(e), w = widoczne(ciag.r), m = w.indexOf(ciag.b), gora = w[m - 1], dol = w[m + 1];
+        if (gora && y < gora.offsetTop + gora.offsetHeight / 2) przestawSasiada(gora, ciag.b.nextSibling);
+        else if (dol && y + ciag.b.offsetHeight > dol.offsetTop + dol.offsetHeight / 2) przestawSasiada(dol, ciag.b);
+        else break;
+      }
+    });
+    // Palec po przytrzymaniu przechwytujemy dopiero przy pierwszym ruchu, a przeglądarka nie zaczyna wtedy przewijać.
+    menu.addEventListener('touchmove', (e) => { if (ciag.aktywne) { e.preventDefault(); if (ciag.b && !ciag.b.hasPointerCapture(ciag.id)) { try { ciag.b.setPointerCapture(ciag.id); } catch { /* już puszczony */ } } } }, { passive: false });
+    function koniec(e) {
+      if (!ciag.b || e.pointerId !== ciag.id) return;
+      clearTimeout(ciag.zegar);
+      const b = ciag.b, r = ciag.r, przerwane = e.type === 'pointercancel';
+      ciag.b = null;
+      if (!ciag.aktywne) return;
+      ciag.aktywne = false;
+      setTimeout(() => { ciag.bylRuch = false; }, 400);
+      if (przerwane) r.ustaw(ciag.start, false);
+      b.classList.remove('ciagniety');
+      b.style.transition = ruchSpokojny ? 'none' : PRZEJAZD;
+      b.style.transform = '';
+      const k = r.kolejnosc();
+      if (!przerwane && k.join('\n') !== ciag.start.join('\n')) zmiana(r, ciag.start, k, b);
+    }
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) menu.addEventListener(t, koniec);
+    menu.addEventListener('click', (e) => { if (ciag.bylRuch) { ciag.bylRuch = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    menu.addEventListener('contextmenu', (e) => { if (znajdz(e.target)) e.preventDefault(); });
+    menu.addEventListener('keydown', (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      const poz = rzedy.slice(1).map((r) => ({ r, b: r.elementy.find((x) => x.contains(e.target)) })).find((z) => z.b);
+      if (!poz) return;
+      const z = e.shiftKey ? { r: rzedy[0], b: poz.b.parentElement } : poz;
+      e.preventDefault();
+      e.stopPropagation();
+      const k = z.r.kolejnosc(), m = k.indexOf(z.r.id(z.b)), na = m + (e.key === 'ArrowDown' ? 1 : -1);
+      if (na < 0 || na >= k.length) return;
+      const n = [...k];
+      n.splice(m, 1);
+      n.splice(na, 0, z.r.id(z.b));
+      z.r.ustaw(n, false);
+      e.target.focus();
+      zmiana(z.r, k, n, z.b);
+    });
+  }
+  // </menu-przestawiane>
   async function otworzMenuOtomoto(zrodlo) {
     if (menuOtomoto) { zamknijMenuOtomoto(true); return; }
     zrodloMenu = zrodlo;
@@ -1747,24 +1894,28 @@
     const okno = s.el.contentWindow;
     const wszystkie = okno ? await pytajOWyszukiwania(okno) : [];
     const pomorskie = wszystkie.filter((w) => /^pomorskie/i.test(w.nazwa.trim()));
-    const lista = (pomorskie.length ? pomorskie : wszystkie).map((w) => zMarkami(okno, w));
+    // Pozycja pamięta miejsce pod nazwą wyszukiwania ze Skanera, bez dopisanych marek (te zmieniają się z filtrami).
+    const lista = (pomorskie.length ? pomorskie : wszystkie).map((w) => [w.nazwa, zMarkami(okno, w)]);
     if (!lista.length || menuOtomoto) return;
-    menuOtomoto = el('div', { class: 'menu-otomoto', role: 'menu', 'aria-label': 'Otomoto' }, el('p', { class: 'menu-otomoto-tytul', 'aria-hidden': 'true', text: 'Otomoto' }));
-    for (const w of lista) {
-      const b = el('button', { type: 'button', role: 'menuitem' }, el('span', { class: 'menu-otomoto-nazwa', text: w.nazwa }));
+    // Działy menu (od 19.12.2026 przestawiane, menuPrzestawiane wyżej): każdy w div.menu-dzial z tytułem, który jest jego uchwytem.
+    menuOtomoto = el('div', { class: 'menu-otomoto', role: 'menu', 'aria-label': 'Otomoto' });
+    const dzial = (id, tytul) => { const d = el('div', { class: 'menu-dzial', 'data-dzial': id }, el('p', { class: 'menu-otomoto-tytul', 'aria-hidden': 'true', text: tytul })); menuOtomoto.append(d); return d; };
+    const dzialOtomoto = dzial('otomoto', 'Otomoto');
+    for (const [id, w] of lista) {
+      const b = el('button', { type: 'button', role: 'menuitem', 'data-poz': id }, el('span', { class: 'menu-otomoto-nazwa', text: w.nazwa }));
       b.insertAdjacentHTML('beforeend', ZNAK_ZEWN);
       b.addEventListener('click', () => { zamknijMenuOtomoto(false); window.open(w.adres, '_blank', 'noopener'); });
-      menuOtomoto.append(b);
+      dzialOtomoto.append(b);
     }
     if (pokazWybor) {
-      menuOtomoto.append(el('p', { class: 'menu-otomoto-tytul', 'aria-hidden': 'true', text: 'Wygląd nawigacji (próba)' }));
+      const dzialWygladu = dzial('wyglad', 'Wygląd nawigacji (próba)');
       for (const [k, nazwa] of WYGLADY) {
-        const b = el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(k === wyglad), 'data-w': k }, el('span', { class: 'menu-otomoto-nazwa', text: nazwa }));
+        const b = el('button', { type: 'button', role: 'menuitemradio', 'aria-checked': String(k === wyglad), 'data-w': k, 'data-poz': 'w' + k }, el('span', { class: 'menu-otomoto-nazwa', text: nazwa }));
         b.addEventListener('click', () => {
           ustawWyglad(k, true);
           for (const x of menuOtomoto.querySelectorAll('[data-w]')) x.setAttribute('aria-checked', String(x.dataset.w === k));
         });
-        menuOtomoto.append(b);
+        dzialWygladu.append(b);
       }
     }
     // Bezpiecznik ciszy mikrofonu (od 10.11.2026, Jacek: „6 sekund jako start … w ustawieniach musi też być suwak … od 2 sekund do 20”). Czyta go czat.js
@@ -1775,8 +1926,8 @@
       const ile = el('output', { class: 'menu-cisza-ile', text: `${s} s` });
       const suwak = el('input', { type: 'range', min: '2', max: '20', step: '1', value: String(s), 'aria-label': 'Mikrofon kończy po tylu sekundach ciszy' });
       suwak.addEventListener('input', () => { ile.textContent = `${suwak.value} s`; try { localStorage.setItem('kasiomobile-cisza-s', JSON.stringify(Number(suwak.value))); } catch { /* pełna pamięć */ } });
-      menuOtomoto.append(el('p', { class: 'menu-otomoto-tytul', 'aria-hidden': 'true', text: 'Mikrofon' }),
-        el('label', { class: 'menu-cisza' }, el('span', { class: 'menu-cisza-wiersz' }, el('span', { text: 'Kończy po ciszy' }), ile), suwak));
+      const dzialMikrofonu = dzial('mikrofon', 'Mikrofon');
+      dzialMikrofonu.append(el('label', { class: 'menu-cisza', 'data-poz': 'cisza' }, el('span', { class: 'menu-cisza-wiersz' }, el('span', { text: 'Kończy po ciszy' }), ile), suwak));
       // Własny klucz Soniox (od 16.12.2026, reguła mowa-na-telefonie-bez-laptopa: Kasia na iPhonie dostaje własny klucz albo jasną informację, nie klucz Jacka
       // bez słowa). Tylko w stronie bez klucza z budowy (Safari na iPhonie): APK Jacka ma swój. Zły klucz (Soniox odpowie 401) czat odkłada do zamknięcia strony.
       if (!(typeof window.SONIOX_KLUCZ === 'string' && window.SONIOX_KLUCZ.length > 20)) {
@@ -1792,11 +1943,18 @@
           pokaz(dobry);
         });
         pokaz(/^[A-Za-z0-9_.-]{20,}$/.test(jest));
-        menuOtomoto.append(el('label', { class: 'menu-cisza menu-klucz' }, el('span', { class: 'menu-cisza-wiersz' }, el('span', { text: 'Twój klucz Soniox' })), pole, opis));
+        dzialMikrofonu.append(el('label', { class: 'menu-cisza menu-klucz', 'data-poz': 'klucz' }, el('span', { class: 'menu-cisza-wiersz' }, el('span', { text: 'Twój klucz Soniox' })), pole, opis));
       }
     }
     // Próba przewijania „Przewijanie (próba)” stała tu od 29.10 do 1.11.2026. Jacek, 1.11.2026: „ostatnie dwie pozycje są na temat przewijania
     // ekranu … oczywiście ja nie chcę”. Android przewija listę jak stronę (korzen), bez wyboru.
+    menuPrzestawiane(menuOtomoto, { klucz: (n) => n, czytaj: (k) => pamiec.czytaj(k, null), zapisz: (k, v) => pamiec.zapisz(k, v), czas: czasPalca,
+      zmiana: (rzad, przed, po, opis) => {
+        PRZESTAWIENIA.wstecz.push({ rzad, przed, po });
+        if (PRZESTAWIENIA.wstecz.length > 50) PRZESTAWIENIA.wstecz.shift();
+        PRZESTAWIENIA.naprzod.length = 0;
+        powiedz(opis);
+      } });
     document.body.append(menuOtomoto);
     const r = zrodlo.getBoundingClientRect(), m = menuOtomoto.getBoundingClientRect();
     menuOtomoto.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - m.width - 8))) + 'px';
@@ -1810,6 +1968,7 @@
     if (!menuOtomoto) return;
     const l = [...menuOtomoto.querySelectorAll('button, input')], i = l.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); zamknijMenuOtomoto(true); }
+    else if (e.altKey) return; // Alt+↑ ↓ przestawia pozycję, Alt+Shift+↑ ↓ dział (menuPrzestawiane)
     else if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
     else if (e.key === 'Tab') zamknijMenuOtomoto(false);

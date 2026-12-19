@@ -354,7 +354,15 @@ body.okno main { margin-bottom: env(safe-area-inset-bottom); }
   position: fixed; z-index: 40; display: grid; gap: 8px; min-width: 264px; max-width: calc(100vw - 16px); padding: 8px; border-radius: 18px;
   background: var(--tlo); box-shadow: 0 0 0 .5px var(--wlos), 0 2px 6px var(--cien), 0 12px 32px var(--cien-mocny);
 }
-.menu-otomoto-tytul { margin: 4px 8px 0; color: var(--tekst2); font-size: 13px; font-weight: 600; }
+.menu-otomoto-tytul { margin: -2px 8px -6px; padding: 6px 0; color: var(--tekst2); font-size: 13px; font-weight: 600; cursor: grab; }
+/* Przestawianie pozycji i działów menu (od 19.12.2026, menuPrzestawiane w app.js): dział w tej samej siatce co dotąd, uchwyt działu to jego tytuł.
+   Bez zaznaczania tekstu i bez okienka systemu przy przytrzymaniu; ciągnięta rzecz stoi nad sąsiadami, z cieniem jak przy zakładkach. */
+.menu-dzial { display: grid; gap: 8px; border-radius: 12px; }
+/* Pole klucza zostaje poza blokadą: w Safari pole w elemencie z -webkit-user-select: none nie przyjmuje pisania. */
+.menu-otomoto-tytul, .menu-otomoto button[data-poz], .menu-otomoto .menu-cisza-wiersz { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.menu-otomoto .ciagniety { position: relative; z-index: 2; cursor: grabbing; box-shadow: 0 0 0 1px var(--wlos), 0 6px 16px var(--cien-mocny); }
+.menu-dzial.ciagniety { background: var(--tlo); }
+@media (prefers-color-scheme: dark) { .menu-dzial.ciagniety { background: #1c1c1e; } }
 /* Suwak ciszy mikrofonu (od 10.11.2026): blok z ramką jak wiersze menu, napis i liczba w jednym rzędzie, suwak na całą szerokość z celem 48 px. */
 .menu-cisza { display: grid; gap: 4px; padding: 12px 14px 4px; border-radius: 12px; background: var(--przycisk); box-shadow: 0 0 0 1px var(--wlos); }
 .menu-cisza-wiersz { display: flex; justify-content: space-between; gap: 16px; color: var(--tekst); }

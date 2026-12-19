@@ -547,14 +547,14 @@
       await czekaj(200);
       w.kolejnoscPoCofnij = kol();
       w.cofnijSchowane = document.querySelector('.cofnij-zakladki').hidden;
-      // Palec: „Poradnik” pociągnięty w bok na lewo od „Ogłoszenia”, puszczenie (od 20.10.2026 wystarczy pociągnąć; na telefonie
-      // przytrzymanie 2 s przenosi całą nawigację, więc zakładki przestawia sam ruch w bok). Prawdziwy dotyk sprawdza testy/palec.mjs:
+      // Palec: „Poradnik” przytrzymany 0,6 s i pociągnięty w bok na lewo od „Ogłoszenia”, puszczenie (zasada 10, od 19.12.2026; wcześniej
+      // wystarczyło pociągnąć). Prawdziwy dotyk sprawdza testy/palec.mjs:
       // zdarzenia z dispatchEvent omijają gesty przeglądarki.
       const hs = document.querySelector('#seg-poradnik'), cel = document.querySelector('#seg-katalog').getBoundingClientRect();
       const r0 = hs.getBoundingClientRect(), x0 = r0.left + r0.width / 2, y0 = r0.top + r0.height / 2;
       const palec = (typ, x) => hs.dispatchEvent(new PointerEvent(typ, { pointerId: 41, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y0, bubbles: true, cancelable: true }));
       palec('pointerdown', x0);
-      await czekaj(40);
+      await czekaj(600);
       for (let i = 1; i <= 12; i++) { palec('pointermove', x0 + ((cel.left + 4 - x0) * i) / 12); await czekaj(30); }
       palec('pointerup', cel.left + 4);
       await czekaj(300);
